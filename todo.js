@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const FILE = path.join(__dirname, 'todos.json');
-const USAGE = 'Cách dùng: node todo.js add "<tên việc>" | list | done <số> | rename <số> "<tên mới>"';
+const USAGE = 'Cách dùng: node todo.js add "<tên việc>" [--due YYYY-MM-DD] | list | done <số> | rename <số> "<tên mới>"';
 
 function load() {
   if (!fs.existsSync(FILE)) return { nextId: 1, tasks: [] };
@@ -35,11 +35,34 @@ function findTask(data, value) {
   return task;
 }
 
+function isRealDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12) return false;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return day >= 1 && day <= days[month - 1];
+}
+
 function add(args) {
-  const title = args.join(' ').trim();
+  const words = [...args];
+  let due = null;
+  const at = words.indexOf('--due');
+  if (at !== -1) {
+    if (words.indexOf('--due', at + 1) !== -1 || at !== words.length - 2) {
+      throw new Error('Cách dùng: add "<tên việc>" [--due YYYY-MM-DD]');
+    }
+    due = words[at + 1];
+    if (!isRealDate(due)) throw new Error(`Ngày hạn không hợp lệ: "${due}".`);
+    words.splice(at, 2);
+  }
+  const title = words.join(' ').trim();
   if (!title) throw new Error('Tên việc không được rỗng.');
   const data = load();
-  const task = { id: data.nextId, title, done: false };
+  const task = { id: data.nextId, title, done: false, due };
   data.tasks.push(task);
   data.nextId += 1;
   save(data);
@@ -50,7 +73,7 @@ function list() {
   const data = load();
   if (data.tasks.length === 0) return 'Chưa có việc nào.';
   return [...data.tasks].sort((a, b) => a.id - b.id)
-    .map(task => `#${task.id} [${task.done ? 'x' : ' '}] ${task.title}`).join('\n');
+    .map(task => `#${task.id} [${task.done ? 'x' : ' '}] ${task.title}${task.due ? ` (hạn ${task.due})` : ''}`).join('\n');
 }
 
 function done(args) {
