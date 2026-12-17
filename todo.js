@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const FILE = path.join(__dirname, 'todos.json');
-const USAGE = 'Cách dùng: node todo.js add "<tên việc>" | list | done <số>';
+const USAGE = 'Cách dùng: node todo.js add "<tên việc>" | list | done <số> | rename <số> "<tên mới>"';
 
 function load() {
   if (!fs.existsSync(FILE)) return { nextId: 1, tasks: [] };
@@ -61,11 +61,23 @@ function done(args) {
   return `Đã xong #${task.id}: ${task.title}`;
 }
 
+function rename(args) {
+  if (args.length < 2) throw new Error(USAGE);
+  const data = load();
+  const task = findTask(data, args[0]);
+  const title = args.slice(1).join(' ').trim();
+  if (!title) throw new Error('Tên việc không được rỗng.');
+  task.title = title;
+  save(data);
+  return `Đã đổi tên #${task.id}: ${task.title}`;
+}
+
 function main(args) {
   const [command, ...rest] = args;
   if (command === 'add') return add(rest);
   if (command === 'list' && rest.length === 0) return list();
   if (command === 'done' && rest.length === 1) return done(rest);
+  if (command === 'rename') return rename(rest);
   throw new Error(USAGE);
 }
 
